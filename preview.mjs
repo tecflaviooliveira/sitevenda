@@ -1,0 +1,12 @@
+import {chromium} from 'playwright-core'
+const b=await chromium.launch({channel:'chrome'})
+const p=await b.newPage({viewport:{width:1366,height:900},deviceScaleFactor:.65})
+p.on('pageerror',console.error)
+await p.goto('http://127.0.0.1:3080')
+await p.waitForSelector('.plans button',{timeout:3000})
+await p.screenshot({path:'preview.png'})
+await p.click('#demo')
+await p.click('#close')
+await p.setViewportSize({width:375,height:850})
+await p.screenshot({path:'mobile.png'})
+await b.close()
