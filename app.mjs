@@ -23,7 +23,9 @@ db.exec('CREATE TABLE IF NOT EXISTS pagbank_orders(key TEXT PRIMARY KEY, ref TEX
  active=true
 }catch(error){console.error('Checkout desativado:',error.code||error.message)}
 }
-const assets=new Map([['/',['index.html','text/html']],['/style.css',['style.css','text/css']],['/shop.js',['shop.js','text/javascript']],['/icons.js',['node_modules/lucide/dist/umd/lucide.min.js','text/javascript']],...['manrope','inter'].map(f=>['/'+f,['node_modules/@fontsource-variable/'+f+'/files/'+f+'-latin-wght-normal.woff2','font/woff2']])])
+import {publicPages} from './public.mjs'
+const pages=publicPages(BASE_URL,prices,active)
+const assets=new Map([...['manrope','inter'].map(f=>['/'+f,['node_modules/@fontsource-variable/'+f+'/files/'+f+'-latin-wght-normal.woff2','font/woff2']])])
 async function pagbank(path,data){
  const r=await fetch('https://api.pagseguro.com'+path,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+PAGBANK_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(12000)})
  if(!r.ok)throw Error('PagBank '+r.status)
@@ -52,7 +54,20 @@ export const server=createServer(async(req,res)=>{
  res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
  try{
  const url=new URL(req.url,'http://localhost'),path=url.pathname
- if(assets.has(path))return send(...assets.get(path))
+ if(url.search || !pages.has(path))res.setHeader('X-Robots-Tag','noindex, nofollow')
+ if(pages.has(path)){
+  const page=pages.get(path)
+  const gzip=req.headers['accept-encoding']?.split(',').some(v=>v.trim()==='gzip')
+  const body=gzip?page.gzip:page.body
+  if(!url.search && path!=='/')res.setHeader('Cache-Control','public, max-age=0, must-revalidate')
+  if(gzip)res.setHeader('Content-Encoding','gzip')
+  res.writeHead(200,{'Content-Type':page.type,'Content-Length':body.length,Vary:'Accept-Encoding'})
+  return res.end(body)
+ }
+ if(assets.has(path)){
+  res.setHeader('Cache-Control','public, max-age=604800')
+  return send(...assets.get(path))
+ }
  if(path==='/config')return json({prices,active})
  if(!active)return json({},403)
  if(path==='/pagbank'&&req.method==='POST'){

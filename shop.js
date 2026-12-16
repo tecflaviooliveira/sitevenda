@@ -1,16 +1,4 @@
-const $=s=>document.querySelector(s),icon=name=>'<i data-lucide="'+name+'"></i>'
-const features=[
-['clipboard-list','Ordens de serviço','Registre a entrada, anexe fotos, defina a prioridade e acompanhe cada etapa até a retirada.'],
-['users','Clientes e equipamentos','Vincule impressoras aos clientes e consulte histórico, contratos e garantias.'],
-['package','Peças e estoque','Cadastre peças e insumos e registre os itens usados em cada serviço.'],
-['file-text','Orçamentos e PDFs','Prepare o orçamento com peças e serviços. Gere o recibo de entrada e a ordem de serviço em PDF.'],
-['calendar-days','Agenda técnica','Organize os compromissos da equipe, consulte a agenda e gerencie os usuários do sistema.'],
-['wallet','Financeiro e relatórios','Registre pagamentos em Pix, dinheiro, cartão ou transferência e consulte resultados por período.']]
-$('#features').innerHTML=features.map(([i,t,p])=>'<div>'+icon(i)+'<h3>'+t+'</h3><p>'+p+'</p></div>').join('')
-$('#menu').innerHTML=[['layout-dashboard','Visão geral'],...features.slice(0,3),['calendar-days','Agenda'],['wallet','Financeiro'],['chart-column','Relatórios'],['settings','Configurações']].map(([i,t])=>'<div>'+icon(i)+t.split(' e ')[0]+'</div>').join('')
-$('.stats').innerHTML=[['clipboard-list','OS abertas',24],['clock','Em andamento','08'],['circle-check','Concluídas',36]].map(([i,t,n])=>'<div>'+icon(i)+t+'<b>'+n+'</b></div>').join('')
-document.querySelectorAll('.rows').forEach(r=>r.innerHTML=['Epson L3250','HP LaserJet Pro','Canon G3110'].map((n,i)=>'<div class="row"><b>#'+(1048-i)+'</b>'+n+'<span>'+['Em andamento','Em análise','Pronto para retirada'][i]+'</span></div>').join(''))
-lucide.createIcons()
+const $=s=>document.querySelector(s)
 const modal=$('dialog'),content=$('#content')
 let timer
 function show(html){clearTimeout(timer);content.innerHTML=html;modal.showModal()}
@@ -43,16 +31,11 @@ $('#mine').onclick=e=>{
  show('<h2>Meus downloads</h2>'+(orders.length?orders.map(k=>'<a class="btn" href="/?pedido='+encodeURIComponent(k)+'">Consultar pedido '+k.slice(0,8).replace(/[^a-f0-9]/g,'')+'</a>').join(''):'<p>Nenhum pedido neste navegador. Após a compra, volte aqui ou abra o link privado do seu pedido.</p>'))
 }
 if(key&&/^[a-f0-9-]{36}$/.test(key))check(key)
-api('/config').then(({prices,active})=>{
- $('.plans').innerHTML=['windows','completo'].map((plan,i)=>'<div><label>'+(i?'COMPLETA':'ESSENCIAL')+'</label><h3>'+(i?'Windows + Android':'Windows')+'</h3><b>'+prices[plan].toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:0})+'</b>Pagamento único<p>'+(i?'Todos os recursos no computador e o aplicativo Android com sincronização pelo Google Drive.':'Todos os recursos de gestão no computador. Inclui apenas o programa para Windows.')+'</p><button class="btn" data-plan="'+plan+'">Comprar '+(i?'versão completa':'para Windows')+'</button></div>').join('')
- $('#notice').textContent=active?'Pagamento pelo PagBank • Download após aprovação':'Pagamento pelo PagBank • Prévia com vendas desativadas'
- $('.plans').onclick=async e=>{
+const active=$('.plans').dataset.active==='true'
+$('.plans').onclick=async e=>{
  const plan=e.target.dataset.plan
  if(!plan)return
  if(!active)return show('<h2>Loja em preparação</h2><p>O pagamento pelo PagBank ainda não está disponível. Nenhuma cobrança foi feita.</p>')
  e.target.disabled=true
  try{const p=await api('/checkout?plan='+plan,'POST');save(p.key);location.assign(p.url)}catch{show('<h2>Não foi possível iniciar a compra</h2><p>Tente novamente em alguns instantes.</p>');e.target.disabled=false}
  }
-}).catch(()=>$('#notice').textContent='Não foi possível carregar os preços. Atualize a página.')
-
-
