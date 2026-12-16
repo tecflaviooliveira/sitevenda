@@ -1,3 +1,4 @@
+import {deliveryQueue} from './delivery.mjs'
 import {createServer} from 'node:http'
 import {createRequire} from 'node:module'
 import {resolve, basename} from 'node:path'
@@ -10,7 +11,7 @@ const files={windows:'Assistencia-Tecnica-Sync.exe',android:'Assistencia-Tecnica
 for(const key of Object.keys(files)) files[key]=resolve(process.env.DOWNLOAD_DIR||root,files[key])
 const prices={windows:Number(WINDOWS)||80,completo:Number(COMPLETO)||120}
 const configured=!!(PAGBANK_TOKEN && BASE_URL?.length<=92 && /^https:\/\/[^/]+$/.test(BASE_URL) && [WINDOWS,COMPLETO].every(v=>/^\d{1,6}(\.\d{1,2})?$/.test(v)&&+v>0))
-let db, active=false
+let db,deliver, active=false
 if(configured){
 try{
  for(const file of Object.values(files)){
@@ -20,6 +21,7 @@ try{
  const {DatabaseSync}=createRequire(import.meta.url)('node:sqlite')
  db=new DatabaseSync(process.env.DB_PATH||resolve(root,'pedidos.sqlite'))
 db.exec('CREATE TABLE IF NOT EXISTS pagbank_orders(key TEXT PRIMARY KEY, ref TEXT UNIQUE, plan TEXT, cents INTEGER, checkout TEXT UNIQUE, order_id TEXT UNIQUE)')
+ deliver=deliveryQueue(db,BASE_URL,verify)
  active=true
 }catch(error){console.error('Checkout desativado:',error.code||error.message)}
 }
@@ -38,7 +40,7 @@ async function verify(o,id){
  const paid=charges.some(({status,amount:a})=>status==='PAID' &&
    a?.currency==='BRL' && a.value===o.cents &&
    a.summary?.paid===o.cents && a.summary.refunded===0)
- return {paid,failed:!paid && charges.length>0 && charges.every(c=>['DECLINED','CANCELED'].includes(c.status)||c.amount?.summary?.refunded>0)}
+ return {paid,email:order.customer?.email,failed:!paid && charges.length>0 && charges.every(c=>['DECLINED','CANCELED'].includes(c.status)||c.amount?.summary?.refunded>0)}
 }
 export const server=createServer(async(req,res)=>{
  const json=(v,status=200)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(v))}
@@ -85,6 +87,7 @@ export const server=createServer(async(req,res)=>{
    // A notificação só indica qual pedido consultar. Nunca confiar no status recebido.
    const result=await verify(o,event.id)
    if(result.paid||!o.order_id)db.prepare('UPDATE pagbank_orders SET order_id=? WHERE ref=? AND (order_id IS NULL OR ?=1)').run(event.id,o.ref,Number(result.paid))
+   if(result.paid)deliver(o.ref)
  }
  return json({ok:true})
  }
@@ -109,6 +112,7 @@ export const server=createServer(async(req,res)=>{
  const allowed=o.plan==='completo'?['windows','android']:['windows']
  if(path==='/download'&&!allowed.includes(file))return json({},403)
  const {paid,failed}=o.order_id?await verify(o,o.order_id):{paid:false,failed:false}
+ if(paid)deliver(o.ref)
  if(path==='/status')return json({paid,files:paid?allowed:[],failed})
  if(!paid)return json({},403)
  return send(files[file])
