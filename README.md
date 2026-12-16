@@ -29,3 +29,7 @@ Permita POST público em /pagbank para receber os avisos de pagamento. O servido
 
 
 
+
+## Hostinger
+
+Use Web App Node.js 24.x, raiz do repositório, npm e entrada index.js. A entrada server.mjs também inicia a aplicação. Use a porta atribuída pela plataforma. Remova as variáveis PORT e HOST do exemplo local no hPanel. Configure BASE_URL=https://producao.online e mantenha PAGBANK_TOKEN privado. Use DOWNLOAD_DIR com o caminho absoluto de uma pasta privada persistente fora da raiz pública para os dois instaladores e DB_PATH com o caminho absoluto do banco privado persistente. Sem os instaladores ou banco disponível, a vitrine continua aberta e o checkout fica desabilitado. Nunca envie o banco, o token ou os instaladores ao repositório público.

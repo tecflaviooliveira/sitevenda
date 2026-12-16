@@ -2,6 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 test('Controle de acesso por compra',async t=>{
  Object.assign(process.env,{PAGBANK_TOKEN:'mock',BASE_URL:'https://loja.example',DB_PATH:':memory:'})
+ const fs=await import('node:fs')
+ const {tmpdir}=await import('node:os')
+ const {join}=await import('node:path')
+ const dir=fs.mkdtempSync(join(tmpdir(),'sitevenda-test-'))
+ process.env.DOWNLOAD_DIR=dir
+ for(const name of ['Assistencia-Tecnica-Sync.exe','Assistencia-Tecnica-Google-2.1.apk']){
+  fs.writeFileSync(join(dir,name),'fixture')
+ }
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
  const request=global.fetch
  let payment,order
  t.mock.method(global,'fetch',async(url,opt)=>{
@@ -17,7 +26,7 @@ test('Controle de acesso por compra',async t=>{
  assert.equal(url,'https://api.pagseguro.com/orders/'+order.id)
  return Response.json(order)
  })
- const {server}=await import('./server.mjs')
+ const {server}=await import('./app.mjs')
  server.listen(0,'127.0.0.1')
  await new Promise(resolve=>server.once('listening',resolve))
  t.after(()=>server.close())
@@ -46,3 +55,4 @@ test('Controle de acesso por compra',async t=>{
  await apk.body.cancel()
  }
 })
+

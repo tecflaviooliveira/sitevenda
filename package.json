@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test",
-    "start": "node --env-file-if-exists=.env server.mjs"
+    "start": "node --env-file-if-exists=.env index.js"
   },
   "keywords": [],
   "author": "",
@@ -18,5 +18,8 @@
   },
   "devDependencies": {
     "playwright-core": "^1.66.0"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }
