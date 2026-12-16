@@ -6,11 +6,11 @@ Use Node.js 24.16 ou superior. Na pasta do projeto, execute `npm ci`, depois `np
 
 1. Use um servidor Node com armazenamento persistente e HTTPS. Encaminhe todas as requisições ao Node via proxy reverso. Nunca publique a pasta como site estático. Isso exporia os instaladores, o banco e as credenciais.
 2. Copie os arquivos do projeto e os instaladores Assistencia-Tecnica-Sync.exe e Assistencia-Tecnica-Google-2.1.apk para a pasta privada do aplicativo. Os instaladores estão excluídos do Git. Execute `npm ci --omit=dev`.
-3. Configure as variáveis no servidor ou em um arquivo privado .env. Substitua o domínio pelo endereço exato da loja, sem barra final. Use o Access Token de produção do Mercado Pago somente no servidor. Nunca o envie pelo chat.
+3. Configure as variáveis no servidor ou em um arquivo privado .env. Substitua o domínio pelo endereço exato da loja, sem barra final. Use o token de produção do PagBank somente no servidor. Nunca o envie pelo chat.
 
 ```
 BASE_URL=https://seudominio.com.br
-MP_TOKEN=
+PAGBANK_TOKEN=
 WINDOWS=80
 COMPLETO=120
 PORT=3080
@@ -21,9 +21,11 @@ DB_PATH=pedidos.sqlite
 4. Aponte DB_PATH para um volume permanente com permissão de escrita. Proteja os backups e oculte os parâmetros de URL nos logs, pois o código do pedido é privado. Inicie com `npm start` e reinicie após alterar a configuração.
 5. Valide o retorno do checkout e a entrega com uma compra autorizada antes de divulgar a loja. Confira os instaladores e a sincronização em aparelhos compatíveis. Complete os dados do vendedor, contato e condições de suporte e reembolso.
 
-O navegador guarda os pedidos localmente. Ao abrir Meus downloads ou retornar do checkout, a página consulta o servidor. A consulta se repete a cada 15 segundos enquanto a janela estiver aberta e o pagamento pendente. Cada download exige nova consulta ao Mercado Pago. O link não expira e pode ser compartilhado. Não há envio automático por e-mail nem bloqueio de cópias já baixadas.
+O navegador guarda os pedidos localmente. Ao abrir Meus downloads ou retornar do checkout, a página consulta o servidor. A consulta se repete a cada 15 segundos enquanto a janela estiver aberta e o pagamento pendente. Cada download exige nova consulta ao PagBank. O link é privado. A disponibilidade depende do prazo de consulta do PagBank (até 36 meses, podendo ser menor). Não há envio automático por e-mail nem bloqueio de cópias já baixadas.
 
-[Consulta de pagamentos](https://www.mercadopago.com.br/developers/en/reference/online-payments/subscriptions/search-payments/get)
+Permita POST público em /pagbank para receber os avisos de pagamento. O servidor consulta GET /orders/{id} usando o token privado antes de associar o pedido e a cada download. Sem o aviso, a compra permanece pendente. Use a API Checkout habilitada para produção e mantenha o domínio com HTTPS e até 92 caracteres para respeitar o limite da URL de notificação. Consulte [Webhooks do PagBank](https://developer.pagbank.com.br/reference/webhooks-checkout)
+
+
 
 
 

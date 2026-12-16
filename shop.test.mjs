@@ -1,16 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 test('Controle de acesso por compra',async t=>{
- Object.assign(process.env,{MP_TOKEN:'mock',BASE_URL:'https://loja.example',DB_PATH:':memory:'})
+ Object.assign(process.env,{PAGBANK_TOKEN:'mock',BASE_URL:'https://loja.example',DB_PATH:':memory:'})
  const request=global.fetch
- let payment
+ let payment,order
  t.mock.method(global,'fetch',async(url,opt)=>{
  if(opt.body){
  const p=JSON.parse(opt.body)
- payment={external_reference:p.external_reference,collector_id:123,live_mode:true,currency_id:'BRL',transaction_amount:p.items[0].unit_price,transaction_amount_refunded:0,status:'pending'}
- return Response.json({collector_id:123,init_point:'https://example.org'})
+ assert.equal(url,'https://api.pagseguro.com/checkouts')
+ assert.deepEqual(p.payment_notification_urls,['https://loja.example/pagbank'])
+ const value=p.items[0].unit_amount
+ payment={status:'WAITING',amount:{value,currency:'BRL',summary:{paid:value,refunded:0}}}
+ order={id:'ORDE_'+value,reference_id:p.reference_id,charges:[payment]}
+ return Response.json({id:'CHEC_'+value,links:[{rel:'PAY',href:'https://pagamento.pagbank.com.br/'}]})
  }
- return Response.json({results:[payment]})
+ assert.equal(url,'https://api.pagseguro.com/orders/'+order.id)
+ return Response.json(order)
  })
  const {server}=await import('./server.mjs')
  server.listen(0,'127.0.0.1')
@@ -20,14 +25,18 @@ test('Controle de acesso por compra',async t=>{
  assert.equal((await get('/Assistencia-Tecnica-Sync.exe')).status,404)
  for(const plan of ['windows','completo']){
  const {key}=await (await get('/checkout?plan='+plan+'&price=1',{method:'POST',headers:{Origin:process.env.BASE_URL}})).json()
- assert.equal(payment.transaction_amount,plan==='windows'?80:120)
+ assert.equal(payment.amount.value,plan==='windows'?8000:12000)
  const download=(file)=>get('/download?pedido='+key+'&status=approved&file='+file)
  assert.equal((await download('windows')).status,403)
- payment.status='approved'
- for(const [field,value] of Object.entries({collector_id:456,live_mode:false,transaction_amount:1,currency_id:'USD',transaction_amount_refunded:1,external_reference:'fake'})){
- const original=payment[field];payment[field]=value
+ const notify=()=>get('/pagbank',{method:'POST',body:JSON.stringify({...order,charges:[{status:'PAID'}]})})
+ assert.equal((await notify()).status,200)
  assert.equal((await download('windows')).status,403)
- payment[field]=original
+ payment.status='PAID'
+ assert.equal((await notify()).status,200)
+ for(const [obj,field,value] of [[payment.amount,'currency','USD'],[payment.amount,'value',1],[payment.amount.summary,'paid',1],[payment.amount.summary,'refunded',1],[payment,'status','CANCELED']]){
+ const original=obj[field];obj[field]=value
+ assert.equal((await download('windows')).status,403)
+ obj[field]=original
  }
  const win=await download('windows')
  assert.equal(win.status,200)
